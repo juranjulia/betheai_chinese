@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>我来当AI</title>
+<meta name="description" content="给孩子玩的AI素养小游戏：扮演一个最简单的AI，数一数哪个词最常出现在后面，一个词一个词地造句。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='6' r='4.5' fill='%23d2402f'/%3E%3Crect x='7' y='15' width='50' height='41' rx='13' fill='%232f5fb3'/%3E%3Crect x='14' y='23' width='36' height='20' rx='8' fill='white'/%3E%3Ccircle cx='25' cy='33' r='4' fill='%231f2a44'/%3E%3Ccircle cx='39' cy='33' r='4' fill='%231f2a44'/%3E%3C/svg%3E">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>
+/* 中文版. Layout: exercise-book page — a level map, then one screen at a time; play strip on top, the "what people said" library below as ruled lines. Blue = words the AI looks at, red = the next word, gold = most often / new data. */
+:root {
+  --paper: #f5f8f3;
+  --sheet: #ffffff;
+  --ink: #1f2a44;
+  --ink-soft: #5b6680;
+  --rule: #d6dfe8;
+  --grid: #e5ecf1;
+  --blue: #2f5fb3;
+  --blue-wash: #e3ecfa;
+  --red: #d2402f;
+  --red-wash: #fde6e1;
+  --gold: #b57a00;
+  --gold-wash: #fff0c7;
+  --green: #2e8a57;
+  --green-wash: #e1f4e8;
+  --font-display: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
+  --font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Source Han Sans SC", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #131926; --sheet: #1b2333; --ink: #e8edf6; --ink-soft: #9ca8bf;
+  --rule: #2d3a52; --grid: #1f293a; --blue: #8fb3f5; --blue-wash: #22334f;
+  --red: #ff8b79; --red-wash: #4a2622; --gold: #f2c25a; --gold-wash: #42351a;
+  --green: #74d39c; --green-wash: #1c3a2a;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --paper: #131926; --sheet: #1b2333; --ink: #e8edf6; --ink-soft: #9ca8bf;
+  --rule: #2d3a52; --grid: #1f293a; --blue: #8fb3f5; --blue-wash: #22334f;
+  --red: #ff8b79; --red-wash: #4a2622; --gold: #f2c25a; --gold-wash: #42351a;
+  --green: #74d39c; --green-wash: #1c3a2a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 18px;
+  line-height: 1.55;
+}
+button { font-family: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.wrap {
+  max-width: 980px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 18px 48px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+
+/* top bar */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; justify-content: space-between; }
+.brand { font-family: var(--font-display); font-weight: 800; font-size: 24px; line-height: 1; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 4px 6px 4px 0; color: var(--ink); cursor: pointer; border-radius: 10px; }
+.brand:hover { color: var(--blue); }
+.startover { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 16px; color: var(--ink-soft); }
+.startover p { margin: 0; font-size: 16px; }
+.startover .row2 { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.brand svg { width: 32px; height: 32px; }
+.top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.teacher { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-soft); flex-wrap: wrap; }
+.teacher label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.teacher select { font: inherit; font-size: 14px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); max-width: 240px; }
+.crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 15px; color: var(--ink-soft); }
+.crumb b { color: var(--ink); }
+.dots { display: inline-flex; gap: 5px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--rule); }
+.dots i.on { background: var(--blue); }
+.dots i.now { background: var(--red); transform: scale(1.25); }
+
+/* robot bubble */
+.bot { display: flex; gap: 12px; align-items: flex-start; }
+.bot > svg { width: 64px; height: 64px; flex: none; }
+.bubble { position: relative; background: var(--sheet); border: 2px solid var(--ink); border-radius: 18px; padding: 14px 52px 14px 18px; font-size: 19px; min-width: 0; flex: 1; box-shadow: 4px 4px 0 var(--rule); }
+.bubble b { color: var(--blue); }
+.bubble p { margin: 0; }
+.bubble p + p { margin-top: 6px; }
+.say { position: absolute; right: 10px; top: 10px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--rule); background: var(--paper); cursor: pointer; font-size: 16px; line-height: 1; }
+.say:hover { border-color: var(--ink-soft); }
+
+.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); margin: 0; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 800; margin: 0; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(40px, 9vw, 68px); }
+h2 { font-size: clamp(26px, 5vw, 34px); }
+h3 { font-size: 20px; }
+
+.btn { font-size: 18px; font-weight: 700; padding: 12px 22px; border-radius: 12px; border: 2px solid var(--ink); background: var(--blue); color: var(--sheet); cursor: pointer; box-shadow: 3px 3px 0 var(--ink); }
+.btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+.btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.btn:disabled { opacity: .4; cursor: default; transform: none; box-shadow: 3px 3px 0 var(--ink); }
+.btn.alt { background: var(--sheet); color: var(--ink); }
+.btn.small { font-size: 15px; padding: 8px 14px; }
+.btn.gold { background: var(--gold-wash); color: var(--ink); }
+.nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.back { background: none; border: none; color: var(--ink-soft); font-size: 15px; cursor: pointer; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }
+
+/* intro */
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding-block: 24px; }
+.hero svg { width: 140px; height: 140px; }
+.hero p { margin: 0; font-size: 21px; max-width: 34ch; }
+.rules { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 640px) { .rules { grid-template-columns: minmax(0, 1fr); } }
+.rules li { display: flex; gap: 12px; align-items: center; background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 14px; }
+.rules .k { font-family: var(--font-display); font-weight: 800; font-size: 26px; width: 44px; height: 44px; border-radius: 50%; background: var(--blue-wash); color: var(--blue); display: grid; place-items: center; flex: none; }
+.rules mark { background: var(--red-wash); color: var(--red); padding: 0 4px; border-radius: 4px; font-weight: 700; }
+
+/* level map */
+.cardcount { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cardcount .slots { display: inline-flex; gap: 6px; }
+.cardcount .slots i { width: 26px; height: 34px; border-radius: 5px; border: 2px dashed var(--rule); }
+.cardcount .slots i.got { border: 2px solid var(--ink); background: var(--gold-wash); }
+.map { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; position: relative; }
+.map::before { content: ""; position: absolute; left: 27px; top: 28px; bottom: 28px; border-left: 4px dotted var(--rule); }
+.lvl { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 0; }
+.lvl .badge { position: relative; z-index: 1; flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-display); font-weight: 800; font-size: 26px; background: var(--sheet); border: 3px solid var(--rule); color: var(--ink-soft); }
+.lvl .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; background: var(--sheet); border: 2px solid var(--rule); border-radius: 14px; padding: 12px 14px; }
+.lvl .info b { font-family: var(--font-display); font-size: 22px; line-height: 1.15; }
+.lvl .info .got { font-size: 14px; color: var(--gold); font-weight: 700; }
+.lvl .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.lvl.done .badge { background: var(--green); border-color: var(--green); color: var(--sheet); }
+.lvl.next .badge { background: var(--blue); border-color: var(--ink); color: var(--sheet); animation: pulse 1.6s ease-in-out infinite; }
+.lvl.next .info { border-color: var(--blue); box-shadow: 4px 4px 0 var(--blue-wash); }
+.lvl.locked .info { opacity: .55; }
+
+/* play strip */
+.strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; }
+.tok { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1; padding: 12px 14px; border-radius: 10px; background: var(--paper); border: 2px solid var(--rule); color: var(--ink); }
+.tok.ctx { background: var(--blue-wash); border-color: var(--blue); color: var(--blue); }
+.tok.pop { animation: pop .35s ease-out; }
+@keyframes pop { 0% { transform: scale(.6); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.slot { font-family: var(--font-display); font-weight: 800; font-size: 26px; line-height: 1; min-width: 72px; padding: 12px 14px; border-radius: 10px; border: 3px dashed var(--red); color: var(--red); background: transparent; cursor: pointer; animation: pulse 1.6s ease-in-out infinite; }
+.slot.on { background: var(--red-wash); border-style: solid; animation: none; }
+.end { font-family: var(--font-display); font-size: 26px; color: var(--ink-soft); }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+.hint { margin: 0; font-size: 17px; padding: 10px 14px; border-radius: 10px; background: var(--paper); }
+.hint b { color: var(--red); }
+.hint.good { background: var(--green-wash); }
+.hint.good b { color: var(--green); }
+.hint.try { background: var(--gold-wash); }
+.cands { display: flex; flex-wrap: wrap; gap: 10px; }
+.cand { font-size: 19px; font-weight: 500; padding: 9px 16px; border-radius: 999px; border: 2px solid var(--red); background: var(--sheet); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.cand:hover { background: var(--red-wash); }
+.cand.no { border-color: var(--rule); color: var(--ink-soft); text-decoration: line-through; }
+.cand .n { font-size: 13px; font-weight: 700; color: var(--sheet); background: var(--red); border-radius: 999px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+.cand.top { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-wash); }
+.cand.top .n { background: var(--gold); color: var(--sheet); }
+.result { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 14px; border-radius: 12px; background: var(--green-wash); border: 2px solid var(--green); }
+.result .big { font-family: var(--font-display); font-weight: 800; font-size: clamp(24px, 5vw, 32px); line-height: 1.2; }
+
+/* library */
+.lib-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--ink-soft); }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
+.lg-prev { background: var(--blue-wash); border: 2px solid var(--blue); }
+.lg-next { background: var(--red-wash); border: 2px solid var(--red); }
+.lg-new { background: var(--gold-wash); border: 2px solid var(--gold); }
+.lib { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+@media (max-width: 720px) { .lib { grid-template-columns: minmax(0, 1fr); } }
+.lib li { display: flex; gap: 10px; align-items: baseline; padding: 5px 2px; border-bottom: 1px solid var(--rule); transition: opacity .2s; min-width: 0; }
+.lib .num { font-size: 12px; color: var(--ink-soft); width: 34px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+.lib .words { display: flex; flex-wrap: wrap; gap: 4px; font-size: 17px; min-width: 0; }
+.w { padding: 0 5px; border-radius: 6px; border: 2px solid transparent; }
+.w.prev { background: var(--blue-wash); border-color: var(--blue); color: var(--blue); font-weight: 700; }
+.w.next { background: var(--red-wash); border-color: var(--red); color: var(--red); font-weight: 700; }
+.w.next.focus { box-shadow: 0 0 0 3px var(--gold); }
+.lib.filtering li.miss { opacity: .28; }
+.lib li.added { background: var(--gold-wash); border-bottom-color: var(--gold); border-radius: 6px; padding-inline: 4px; }
+.lib li.added .num { font-size: 11px; font-weight: 800; color: var(--sheet); background: var(--gold); border-radius: 999px; padding: 1px 0; text-align: center; letter-spacing: .04em; }
+.lib li.fresh { animation: drop .6s ease-out; }
+@keyframes drop { 0% { transform: translateY(-14px) scale(.96); opacity: 0; box-shadow: 0 0 0 0 var(--gold); } 60% { opacity: 1; box-shadow: 0 0 0 6px var(--gold-wash); } 100% { transform: none; box-shadow: 0 0 0 0 transparent; } }
+
+/* questions */
+.qnum { font-family: var(--font-display); font-weight: 800; color: var(--red); }
+.quote { font-family: var(--font-display); font-weight: 800; font-size: clamp(24px, 5vw, 32px); line-height: 1.2; padding: 14px 18px; border-left: 6px solid var(--blue); background: var(--blue-wash); border-radius: 0 12px 12px 0; }
+.opts { display: flex; flex-direction: column; gap: 10px; }
+.opt { text-align: left; font-size: 19px; padding: 14px 16px; border-radius: 12px; border: 2px solid var(--rule); background: var(--sheet); color: var(--ink); cursor: pointer; display: flex; gap: 12px; align-items: center; }
+.opt:hover:not(:disabled) { border-color: var(--blue); }
+.opt .letter { font-family: var(--font-display); font-weight: 800; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); flex: none; }
+.opt.yes { border-color: var(--green); background: var(--green-wash); }
+.opt.yes .letter { background: var(--green); color: var(--sheet); }
+.opt.no { border-color: var(--red); background: var(--red-wash); }
+.opt:disabled { cursor: default; }
+.fb { margin: 0; padding: 12px 14px; border-radius: 10px; font-size: 18px; }
+.fb.good { background: var(--green-wash); border: 2px solid var(--green); }
+.fb.try { background: var(--gold-wash); border: 2px solid var(--gold); }
+.pieces { display: flex; flex-direction: column; gap: 8px; }
+.piece { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 16px; animation: fadein .4s ease-out both; }
+.piece .pair { font-family: var(--font-display); font-weight: 800; font-size: 20px; padding: 4px 12px; border-radius: 8px; background: var(--blue-wash); color: var(--blue); }
+.piece .src { color: var(--ink-soft); }
+@keyframes fadein { from { opacity: .2; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* fact card */
+.fact { align-self: center; width: min(100%, 420px); background: var(--gold-wash); border: 3px solid var(--ink); border-radius: 20px; padding: 26px 24px; display: flex; flex-direction: column; gap: 12px; box-shadow: 6px 6px 0 var(--ink); transform: rotate(-1.5deg); animation: deal .5s ease-out; }
+.fact .tag { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.fact .txt { font-family: var(--font-display); font-weight: 800; font-size: 30px; line-height: 1.15; }
+.fact svg { width: 48px; height: 48px; align-self: flex-end; }
+@keyframes deal { from { transform: rotate(-12deg) scale(.7); opacity: 0; } to { transform: rotate(-1.5deg) scale(1); opacity: 1; } }
+
+/* data change (round 2) */
+.datahead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.datacount { display: flex; align-items: baseline; gap: 8px; }
+.datacount .big { font-family: var(--font-display); font-weight: 800; font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
+.datacount .big.grew { color: var(--gold); }
+.ex-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+[hidden] { display: none !important; }
+.score { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.chip { font-size: 16px; padding: 3px 12px; border-radius: 999px; border: 2px solid var(--red); background: var(--red-wash); color: var(--ink); font-variant-numeric: tabular-nums; }
+.chip b { color: var(--red); }
+.chip.newword { border-color: var(--gold); background: var(--gold-wash); }
+.chip.newword b { color: var(--gold); }
+.chip.top { box-shadow: 0 0 0 3px var(--gold-wash); font-weight: 700; }
+.bars { display: flex; flex-direction: column; gap: 6px; }
+.bar-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 34px; gap: 10px; align-items: center; font-size: 16px; }
+.bar-row .lbl { font-weight: 700; text-align: right; }
+.bar-track { background: var(--paper); border-radius: 6px; height: 22px; overflow: hidden; border: 1px solid var(--rule); }
+.bar-fill { height: 100%; background: var(--red); border-radius: 5px; transition: width .35s ease; }
+.bar-row.newword .bar-fill { background: var(--gold); }
+.bar-row.top .lbl::after { content: " 👑"; }
+.bar-row .cnt { font-variant-numeric: tabular-nums; font-weight: 700; }
+.compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.compare > div { padding: 16px; border-radius: 12px; display: flex; flex-direction: column; gap: 6px; }
+.compare .before { background: var(--green-wash); border: 2px solid var(--green); }
+.compare .after { background: var(--gold-wash); border: 2px solid var(--gold); }
+.compare > div .btn { align-self: flex-start; }
+.compare .big { font-family: var(--font-display); font-weight: 800; font-size: clamp(24px, 5vw, 32px); line-height: 1.2; }
+
+/* fill-in + open */
+.fill { font-family: var(--font-display); font-weight: 800; font-size: clamp(26px, 6vw, 38px); line-height: 1.3; }
+.blank { display: inline-block; min-width: 150px; border-bottom: 4px solid var(--red); text-align: center; color: var(--red); }
+.blank.ok { color: var(--green); border-color: var(--green); }
+textarea, input[type="text"] { width: 100%; font: inherit; font-size: 19px; padding: 14px; border-radius: 12px; border: 2px solid var(--rule); background: var(--paper); color: var(--ink); }
+textarea { min-height: 130px; resize: vertical; }
+.sample { padding: 16px; border-radius: 12px; background: var(--blue-wash); border: 2px solid var(--blue); }
+.sample p { margin: 0; }
+.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.checks label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.checks input { width: 22px; height: 22px; accent-color: var(--green); }
+
+/* certificate */
+.cert { border: 4px double var(--ink); border-radius: 20px; padding: 24px; background: var(--sheet); display: flex; flex-direction: column; gap: 16px; text-align: center; align-items: center; }
+.cert .name { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 7vw, 46px); color: var(--blue); }
+.cert .name:empty { display: none; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
+@media (max-width: 720px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.mini { background: var(--gold-wash); border: 2px solid var(--ink); border-radius: 12px; padding: 12px; text-align: left; font-family: var(--font-display); font-weight: 800; font-size: 17px; line-height: 1.2; }
+.mini span { display: block; font-family: var(--font-body); font-weight: 700; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
+.sents { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.sents div { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; padding: 8px 12px; border-radius: 10px; background: var(--paper); }
+.sents b { font-family: var(--font-display); font-size: 20px; }
+.sents .k { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.k.good { background: var(--green-wash); color: var(--green); }
+.k.silly { background: var(--gold-wash); color: var(--gold); }
+.k.broken { background: var(--red-wash); color: var(--red); }
+.k.data { background: var(--blue-wash); color: var(--blue); }
+.grownups { font-size: 16px; }
+.grownups ul { margin: 0; padding-left: 20px; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.lib .words { gap: 2px; align-items: center; }
+.lib .sep { color: var(--ink-soft); opacity: .45; padding: 0 2px; }
+.lib .w { padding: 0 4px; }
+.eyebrow { text-transform: none; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <button class="brand" type="button" id="brand" aria-label="我来当AI：回到首页"></button>
+    <div class="top-right">
+      <button class="btn alt small" type="button" id="homeBtn" hidden>🏠 首页</button>
+      <button class="btn alt small" type="button" id="mapBtn" hidden>🗺 地图</button>
+      <div class="teacher">
+        <label><input type="checkbox" id="teacherMode"> 老师模式</label>
+        <select id="voiceSel" aria-label="朗读声音" hidden></select>
+      </div>
+    </div>
+  </div>
+  <div class="crumb" id="crumb" hidden></div>
+  <main id="screen" style="display:flex;flex-direction:column;gap:16px"></main>
+</div>
+
+<script src="vendor/html2canvas.min.js"></script>
+<script>
+/* ---------- data ---------- */
+const RAW = {
+  tutorial: ["我|喜欢|小猫","我|喜欢|小狗","我|喜欢|小猫","我|看见|小鸟"],
+  play: ["我|喜欢|唱歌","我|喜欢|画画","我|喜欢|和|妈妈|散步","我|喜欢|和|爸爸|下棋","我|喜欢|和|小狗|赛跑","我|走路|上学","我|读|故事书","我|看见|小鸟","我|帮|奶奶|浇花","我|喝|牛奶","我|画|太阳","姐姐|和|朋友|一起|跳绳","哥哥|和|朋友|一起|踢球","好|朋友|分享|零食","大家|一起|玩","孩子们|在|公园|一起|玩","小鸟|在|树上|唱歌","太阳|照亮|大地","小鱼|在|水里|游泳","雨水|落在|屋顶","蜜蜂|采|花蜜","星星|眨着|眼睛","花朵|开在|春天","鸭子|游过|小河","奶牛|吃|青草","白雪|盖住|田野","树叶|飘落|地面","老师|讲|故事","风|吹动|风筝","月亮|挂在|天上"],
+  nose: ["我|用|铅笔|写字","我|用|剪刀|剪纸","我|用|勺子|喝汤","我|用|毛巾|擦脸","我|用|画笔|画画","我|走路|回家","我|读|绘本","我|看见|星星","我|帮|妈妈|洗碗","我|喝|果汁","我|唱|儿歌","大象|用|鼻子|吃饭","小象|用|鼻子|吃饭","小狗|用|鼻子|找|骨头","大象|用|鼻子|喷水","小猫|用|爪子|洗脸","兔子|竖起|耳朵","小鸟|唱着|歌","蜜蜂|采|花蜜","孩子们|喜欢|晴天","小狗|追|皮球","奶牛|吃|青草","星星|闪闪|发光","雨后|出现|彩虹","花儿|开在|花园","妈妈|烤|饼干","鸭子|游过|池塘","树叶|在|秋天|飘落","熊猫|爱吃|竹子","青蛙|跳进|池塘"],
+  spring: ["我|喜欢|春天","我|喜欢|春天|的|花","我|喜欢|春天|阳光","我|喜欢|小猫","我|喜欢|下雪","我|走路|回家","我|看|书","我|看见|彩虹","我|帮|爸爸|拖地","我|喝|温水","我|画|风景","春天|来|了","美丽|的|春天|来|了","爷爷|来|看|我","你|吃饭|了|吗","作业|写完|了|吗","小草|变绿|了","小鸟|在|枝头|唱歌","蝴蝶|飞过|花丛","太阳|暖暖|地|照着","小河|哗哗|流淌","风筝|飞上|天空","燕子|飞回|北方","柳树|长出|新芽","小朋友|在|草地|奔跑","妈妈|种下|种子","小鸡|叽叽|叫","青蛙|呱呱|唱歌","雨点|落在|荷叶","老师|带|我们|踏青"]
+};
+const LIB = {}; for (const k in RAW) LIB[k] = RAW[k].map(s => s.split("|"));
+const BUG = ["我", "喜欢", "吃", "虫子"];
+const BUGS_NEEDED = 4, BUGS_MAX = 6;
+const NAME = "我来当AI";
+
+const FACTS = [
+  "AI 靠数数来选下一个词。",
+  "AI 从人类写的话里学习。",
+  "AI 不懂自己在说什么。",
+  "AI 看得越多，话说得越好。"
+];
+
+const J = a => a.join("");               // 中文句子不加空格
+const SEP = a => a.join("｜");            // 显示分词
+const times = n => n + " 次";
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+function followers(lib, ctx) {
+  const n = ctx.length, m = new Map();
+  lib.forEach(t => {
+    for (let i = 0; i + n < t.length; i++) {
+      let ok = true;
+      for (let k = 0; k < n; k++) if (t[i + k] !== ctx[k]) { ok = false; break; }
+      if (ok) m.set(t[i + n], (m.get(t[i + n]) || 0) + 1);
+    }
+  });
+  return [...m.entries()].map(([k, v]) => ({ key: k, label: k, n: v })).sort((a, b) => b.n - a.n);
+}
+function generate(lib) {
+  const seq = ["我"];
+  for (let step = 0; step < 14; step++) {
+    const f = followers(lib, [seq[seq.length - 1]]);
+    if (!f.length || (f.length > 1 && f[0].n === f[1].n)) break;
+    seq.push(f[0].label);
+  }
+  return seq;
+}
+const bugRows = n => Array.from({ length: n }, () => BUG.slice());
+const SEQ = {
+  play: generate(LIB.play),
+  bugs: generate(bugRows(BUGS_NEEDED).concat(LIB.play)),
+  nose: generate(LIB.nose),
+  spring: generate(LIB.spring)
+};
+const SENT = {}; for (const k in SEQ) SENT[k] = J(SEQ[k]);
+
+/* ---------- state ---------- */
+const KEY = "be-the-ai-zh-v1";
+let S = { view: "intro", r: 0, s: 0, done: [], bugs: 0, answer: "", name: "", teacher: false, voice: "", upgrade: "" };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.view) S = Object.assign(S, s); } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- voice ---------- */
+const canSpeak = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+let VOICE = null;
+// 给设备里的每个中文声音打分，选分数最高的：
+// 微软“自然”声音（Edge）最好，其次是谷歌普通话和苹果的高品质声音；
+// 苹果系统里的特效声音（爷爷、奶奶、Eddy 等）一律不用。
+const NOVELTY = /Grandpa|Grandma|Eddy|Flo|Reed|Rocko|Sandy|Shelley|Albert|Fred|Junior|Kathy|Ralph|Zarvox|Trinoids|Whisper|Wobble|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Bad News|Good News|爷爷|奶奶|祖父|祖母/i;
+const FEMALE = /Xiaoxiao|Xiaoyi|Xiaohan|Xiaomo|Xiaoxuan|Xiaorui|Xiaoqiu|Xiaoshuang|Xiaoyan|Huihui|Yaoyao|Tingting|Ting-Ting|婷婷|Lili|莉莉|Yu-shu|语舒|Meijia|美嘉|Sinji|善怡|HsiaoChen|HsiaoYu|HiuGaai|HiuMaan|female|女/i;
+function voiceScore(v) {
+  const n = v.name, l = v.lang || "";
+  if (NOVELTY.test(n)) return -1000;
+  let s = 0;
+  if (/Natural|Neural|Online/i.test(n)) s += 100;
+  if (/Google/i.test(n)) s += 70;
+  if (/Premium|Enhanced|高品质|增强/i.test(n)) s += 60;
+  if (/Xiaoxiao/i.test(n)) s += 25;
+  if (FEMALE.test(n)) s += 30;
+  if (/CN|Hans/i.test(l)) s += 20; else if (/TW|Hant/i.test(l)) s += 5;
+  return s;
+}
+function voices() { try { return speechSynthesis.getVoices().filter(v => /^(zh|cmn)/i.test(v.lang)); } catch (e) { return []; } }
+function pickVoice() {
+  const vs = voices(); if (!vs.length) return;
+  VOICE = null;
+  if (S.voice) VOICE = vs.find(v => v.name === S.voice) || null;
+  if (!VOICE) VOICE = vs.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0];
+  fillVoiceSel();
+}
+function fillVoiceSel() {
+  const sel = document.getElementById("voiceSel"); if (!sel) return;
+  sel.innerHTML = voices().map(v => `<option value="${esc(v.name)}" ${VOICE && v.name === VOICE.name ? "selected" : ""}>🔊 ${esc(v.name)}</option>`).join("");
+}
+if (canSpeak) { pickVoice(); try { speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } }
+function speak(t) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    if (!VOICE) pickVoice();
+    if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; } else u.lang = "zh-CN";
+    u.rate = 0.95; u.pitch = 1;   // 不改音调：改了以后声音会发怪
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+const plain = h => h.replace(/<[^>]+>/g, "").replace(/｜/g, "").replace(/\s+/g, " ").trim();
+function sayBtn(text) { return canSpeak ? `<button class="say" type="button" data-say="${encodeURIComponent(plain(text))}" aria-label="朗读">🔊</button>` : ""; }
+function listenBtn(text, lbl = "🔊 听一听") { return canSpeak ? `<button class="btn alt small" type="button" data-say="${encodeURIComponent(text)}">${lbl}</button>` : ""; }
+document.addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) speak(decodeURIComponent(b.dataset.say)); });
+
+/* ---------- helpers ---------- */
+const ROBOT = (eyes = "") => `<svg viewBox="0 0 64 64" aria-hidden="true"><line x1="32" y1="5" x2="32" y2="15" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6" r="4.5" fill="var(--red)"/><rect x="7" y="15" width="50" height="41" rx="13" fill="var(--blue)" stroke="var(--ink)" stroke-width="2.5"/><rect x="14" y="23" width="36" height="20" rx="8" fill="var(--sheet)"/>${eyes || `<circle cx="25" cy="33" r="4" fill="var(--ink)"/><circle cx="39" cy="33" r="4" fill="var(--ink)"/>`}<rect x="24" y="47.5" width="16" height="3" rx="1.5" fill="var(--sheet)"/><rect x="2" y="29" width="5" height="12" rx="2.5" fill="var(--ink)"/><rect x="57" y="29" width="5" height="12" rx="2.5" fill="var(--ink)"/></svg>`;
+const HAPPY = `<path d="M21 34 q4 -6 8 0" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M35 34 q4 -6 8 0" stroke="var(--ink)" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+function bot(html, happy) { return `<div class="bot">${ROBOT(happy ? HAPPY : "")}<div class="bubble">${html}${sayBtn(html)}</div></div>`; }
+function isLast() { return S.s === ROUNDS[S.r].screens.length - 1; }
+function navRow(nextLabel, disabled = false) {
+  const lbl = nextLabel && isLast() ? "完成 ✓" : nextLabel;
+  return `<div class="nav"><button class="back" type="button" id="back">← 返回</button>${lbl ? `<button class="btn" type="button" id="next" ${disabled ? "disabled" : ""}>${lbl}</button>` : ""}</div>`;
+}
+function wireNav(el) {
+  const b = el.querySelector("#back"); if (b) b.onclick = prevStep;
+  const n = el.querySelector("#next"); if (n) n.onclick = nextStep;
+}
+
+/* 句子库列表：最上面的 newCount 句是新加的数据 */
+function libHTML(rows, newCount, ctx, fresh) {
+  const n = ctx ? ctx.length : 0;
+  const items = rows.map((s, si) => {
+    const marks = new Array(s.length).fill("");
+    let hit = false;
+    if (ctx) {
+      for (let i = 0; i + n < s.length; i++) {
+        let ok = true; for (let k = 0; k < n; k++) if (s[i + k] !== ctx[k]) { ok = false; break; }
+        if (ok) { for (let k = 0; k < n; k++) marks[i + k] = "prev"; marks[i + n] = "next"; hit = true; }
+      }
+    }
+    const isNew = si < newCount;
+    const words = s.map((w, i) => `${i ? `<span class="sep">|</span>` : ""}<span class="w ${marks[i]}" ${marks[i] === "next" ? `data-k="${esc(w)}"` : ""}>${w}</span>`).join("");
+    const cls = [ctx && !hit ? "miss" : "", isNew ? "added" : "", isNew && fresh && si === 0 ? "fresh" : ""].join(" ");
+    return `<li class="${cls}"><span class="num">${isNew ? "新" : si - newCount + 1}</span><span class="words">${words}</span></li>`;
+  }).join("");
+  return `<ol class="lib ${ctx ? "filtering" : ""}">${items}</ol>`;
+}
+
+/* ---------- 接龙游戏 ---------- */
+function game(el, o) {
+  const n = o.n || 1;
+  const lib = typeof o.lib === "function" ? o.lib() : o.lib;
+  const newCount = o.newCount ? o.newCount() : 0;
+  const g = { seq: (o.start || ["我"]).slice(), active: false, wrong: 0, reveal: false, msg: "", kind: "", tried: new Set(), popped: false };
+  g.done = followers(lib, g.seq.slice(-n)).length === 0;
+  const ctx = () => g.seq.slice(-n);
+  function render() {
+    const c = ctx(), cText = J(c);
+    const f = g.done ? [] : followers(lib, c);
+    const max = f.length ? f[0].n : 0;
+    const showN = S.teacher || g.reveal;
+    let strip = g.seq.map((t, i) => `<span class="tok ${g.active && i >= g.seq.length - n ? "ctx" : ""} ${g.popped && i === g.seq.length - 1 ? "pop" : ""}">${t}</span>`).join("");
+    strip += g.done ? `<span class="end">。</span>` : `<button type="button" class="slot ${g.active ? "on" : ""}" id="slot" aria-label="找“${cText}”后面的下一个词">？</button>`;
+    let hint, kind = g.kind;
+    if (g.done) { hint = `${g.msg ? g.msg + " " : ""}人类说的话里，“<b>${c[c.length - 1]}</b>”后面再也没有词了，所以句子完成啦！`; kind = "good"; }
+    else if (!g.active) hint = g.msg ? `${g.msg} 现在点下一个 <b>？</b>` : `点一下 <b>？</b>，看看人类在“<b>${cText}</b>”后面说过哪些词。`;
+    else hint = g.msg || `看<b>红色</b>的词。“<b>${cText}</b>”后面哪个词出现得最多？数一数，再点它。`;
+    const cands = g.active ? [...f].sort((a, b) => a.label.localeCompare(b.label, "zh")).map(x => {
+      const top = showN && x.n === max;
+      return `<button type="button" class="cand ${top ? "top" : ""} ${g.tried.has(x.key) ? "no" : ""}" data-k="${esc(x.key)}"><span>${x.label}</span>${showN ? `<span class="n">${x.n}</span>` : ""}</button>`;
+    }).join("") : "";
+    el.innerHTML = `
+      ${bot(o.bubble)}
+      <section class="panel">
+        <p class="eyebrow">${o.title}</p>
+        <div class="strip">${strip}</div>
+        <p class="hint ${kind}" aria-live="polite">${hint}</p>
+        ${g.active ? `<div class="cands">${cands}</div>` : ""}
+        ${g.done ? `<div class="result"><span>AI 说：</span><span class="big">${J(g.seq)}。</span>${listenBtn(J(g.seq))}</div>` : ""}
+      </section>
+      <section class="panel">
+        <div class="lib-head"><h3>人类说过的话 <span class="eyebrow" style="display:inline">· ${lib.length} 句</span></h3><div class="legend">${newCount ? `<span><i class="lg-new"></i>新加的</span>` : ""}<span><i class="lg-prev"></i>AI 看这里</span><span><i class="lg-next"></i>下一个词</span></div></div>
+        ${libHTML(lib, newCount, g.active ? c : null)}
+      </section>
+      ${navRow(g.done ? (o.nextLabel || "下一步 →") : "")}`;
+    wireNav(el);
+    g.popped = false;
+    const slot = el.querySelector("#slot");
+    if (slot) slot.onclick = () => { g.active = !g.active; g.msg = ""; g.kind = ""; render(); };
+    el.querySelectorAll(".cand").forEach(b => {
+      const k = b.dataset.k;
+      b.onmouseenter = () => el.querySelectorAll(".w.next").forEach(w => { if (w.dataset.k === k) w.classList.add("focus"); });
+      b.onmouseleave = () => el.querySelectorAll(".w.focus").forEach(w => w.classList.remove("focus"));
+      b.onclick = () => pick(k);
+    });
+  }
+  function pick(k) {
+    const f = followers(lib, ctx()), max = f[0].n, x = f.find(y => y.key === k);
+    const tops = f.filter(y => y.n === max);
+    if (x.n === max) {
+      g.msg = tops.length > 1 ? `这几个词都出现了 ${times(max)}，选哪个都可以！` : `对！“<b>${x.label}</b>”出现了 ${times(max)}。`;
+      g.kind = "good"; g.seq.push(x.label); g.active = false; g.wrong = 0; g.reveal = false; g.tried = new Set(); g.popped = true;
+      g.done = followers(lib, ctx()).length === 0;
+      if (g.done && o.onDone) o.onDone(J(g.seq));
+    } else {
+      g.wrong++; g.tried.add(k); g.kind = "try";
+      if (g.wrong >= (o.revealAfter || 2)) { g.reveal = true; g.msg = `看看数字。“<b>${x.label}</b>”只出现了 ${times(x.n)}。哪个词出现得更多？`; }
+      else g.msg = `嗯，不太对。再数一数<b>红色</b>的词！`;
+    }
+    render();
+  }
+  render();
+}
+
+/* ---------- 选择题 ---------- */
+function question(el, q) {
+  let solved = false, chosen = new Set();
+  function render() {
+    el.innerHTML = `
+      ${bot(`<p><span class="qnum">第${q.num}题</span> ${q.prompt}</p>`)}
+      <section class="panel">
+        ${q.quote ? `<div class="quote">${q.quote}</div>` : ""}
+        ${q.show ? q.show() : ""}
+        <div class="opts">${q.options.map((op, i) => {
+          const st = chosen.has(i) ? (op.ok ? "yes" : "no") : "";
+          return `<button type="button" class="opt ${st}" data-i="${i}" ${solved ? "disabled" : ""}><span class="letter">${"ABC"[i]}</span><span>${op.t}</span></button>`;
+        }).join("")}</div>
+        <div id="fbArea"></div>
+      </section>
+      ${navRow(solved ? "下一步 →" : "")}`;
+    wireNav(el);
+    el.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+      const i = +b.dataset.i, op = q.options[i];
+      chosen.add(i);
+      if (op.ok) solved = true;
+      render();
+      const fb = el.querySelector("#fbArea");
+      fb.innerHTML = `<p class="fb ${op.ok ? "good" : "try"}">${op.fb}</p>`;
+      if (op.ok && q.after) q.after(fb);
+    });
+  }
+  render();
+}
+
+/* ---------- 其他页面 ---------- */
+function predict(el, o) {
+  el.innerHTML = `${bot(o.bubble)}
+    <section class="panel"><div class="opts">${o.options.map((t, i) => `<button type="button" class="opt" data-i="${i}"><span class="letter">${"ABC"[i]}</span><span>${t}</span></button>`).join("")}</div><div id="fbArea"></div></section>
+    ${navRow("")}`;
+  wireNav(el);
+  el.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+    if (o.onPick) o.onPick();
+    el.querySelectorAll(".opt").forEach(x => { x.disabled = true; x.classList.toggle("yes", x === b); });
+    el.querySelector("#fbArea").innerHTML = `<p class="fb good">猜得好！我们来看看。</p>`;
+    el.querySelector(".nav").outerHTML = navRow(o.go || "开始玩 →");
+    wireNav(el);
+  });
+}
+function factCard(el, idx, line) {
+  el.innerHTML = `${bot(`<p>${line}</p><p>你得到了一张新卡片！</p>`, true)}
+    <section class="panel" style="align-items:center;padding-block:32px">
+      <div class="fact"><span class="tag">AI 知识卡 · 第 ${idx + 1} 张，共 4 张</span><span class="txt">${FACTS[idx]}</span>${ROBOT(HAPPY)}</div>
+      ${listenBtn(FACTS[idx], "🔊 读我的卡片")}
+    </section>
+    ${navRow("下一步 →")}`;
+  wireNav(el);
+}
+
+/* 第2关：把新句子加到数据最上面 */
+function pollute(el) {
+  let fresh = false;
+  const rows = () => bugRows(S.bugs).concat(LIB.play);
+  function render() {
+    const L = rows();
+    const m = new Map(followers(L, ["喜欢"]).map(x => [x.key, x.n]));
+    const order = ["和", "唱歌", "画画", "吃"];
+    const he = m.get("和") || 0, eat = m.get("吃") || 0;
+    const big = Math.max(...order.map(x => m.get(x) || 0));
+    const chips = order.map(k => {
+      const v = m.get(k) || 0;
+      const top = v === big && order.filter(x => (m.get(x) || 0) === v).length === 1;
+      return `<span class="chip ${k === "吃" ? "newword" : ""} ${top ? "top" : ""}">${top ? "👑 " : ""}${k} <b>${v}</b></span>`;
+    }).join("");
+    let msg, happy = false;
+    if (S.bugs === 0) msg = `<p>糟糕！有人想把<b>“我喜欢吃虫子”</b>加进 AI 的数据里。点<b>“➕ 加一句”</b>，看看列表最上面！</p>`;
+    else if (eat < he) msg = `<p>看到最上面的新句子了吗？现在“喜欢”后面的“吃”出现了 ${times(eat)}，“和”还是 ${times(he)}。再加！</p>`;
+    else if (eat === he) msg = `<p>平手了！“吃”${times(eat)}，“和”${times(he)}。再加一句！</p>`;
+    else { msg = `<p>现在“喜欢”后面，“吃”比“和”多了！AI 的数据变了。我们再来当一次 AI。</p>`; happy = true; }
+    el.innerHTML = `<div aria-live="polite">${bot(msg, happy)}</div>
+      <section class="panel">
+        <div class="datahead">
+          <div class="datacount"><span class="big ${S.bugs ? "grew" : ""}">${L.length}</span><span>句话在 AI 的数据里</span></div>
+          <div class="ex-actions">
+            <button class="btn gold" type="button" id="add" ${S.bugs >= BUGS_MAX ? "disabled" : ""}>➕ 加一句“我喜欢吃虫子”</button>
+            <button class="btn alt small" type="button" id="rem" ${S.bugs === 0 ? "disabled" : ""}>➖ 拿走一句</button>
+          </div>
+        </div>
+        <div class="score"><span class="eyebrow">“喜欢”后面：</span>${chips}</div>
+        <div class="legend"><span><i class="lg-new"></i>新加的</span><span><i class="lg-prev"></i>“喜欢”</span><span><i class="lg-next"></i>“喜欢”后面的词</span></div>
+        ${libHTML(L, S.bugs, ["喜欢"], fresh)}
+      </section>
+      ${navRow(eat > he ? "再当一次 AI →" : "")}`;
+    wireNav(el);
+    fresh = false;
+    el.querySelector("#add").onclick = () => { S.bugs++; save(); fresh = true; render(); };
+    el.querySelector("#rem").onclick = () => { S.bugs--; save(); render(); };
+  }
+  render();
+}
+function compare(el) {
+  el.innerHTML = `${bot(`<p>看！同一个 AI，同样的规则，只是<b>数据</b>变了。</p>`)}
+    <section class="panel">
+      <div class="compare">
+        <div class="before"><span class="eyebrow">之前 · 30 句话</span><span class="big">${SENT.play}。</span></div>
+        <div class="after"><span class="eyebrow">之后 · ${30 + S.bugs} 句话（新加了 ${S.bugs} 句）</span><span class="big">${SENT.bugs}。</span></div>
+      </div>
+    </section>
+    ${navRow("下一步 →")}`;
+  wireNav(el);
+}
+
+function fillIn(el) {
+  const opts = ["思考", "猜测", "做梦"];
+  let done = false;
+  function render(pickWord, ok) {
+    el.innerHTML = `${bot(`<p>点一个词，填进空格里。</p>`)}
+      <section class="panel" style="gap:18px">
+        <div class="fill">AI 说话，靠的是<span class="blank ${ok ? "ok" : ""}">${pickWord || "&nbsp;"}</span>下一个词。</div>
+        <div class="cands">${opts.map(w => `<button type="button" class="cand" data-w="${w}" ${done ? "disabled" : ""}>${w}</button>`).join("")}</div>
+        ${pickWord ? `<p class="fb ${ok ? "good" : "try"}">${ok ? "对！AI 看前面的词，<b>猜测</b>下一个词，然后再猜下一个，一直这样下去。" : `嗯……AI 真的会${pickWord}吗？记住：它只会数数。换一个词试试！`}</p>` : ""}
+      </section>
+      ${navRow(done ? "下一步 →" : "")}`;
+    wireNav(el);
+    el.querySelectorAll(".cand").forEach(b => b.onclick = () => { const w = b.dataset.w, ok = w === "猜测"; if (ok) done = true; render(w, ok); });
+  }
+  render();
+}
+
+function openQ(el) {
+  let shown = false;
+  const chars = t => t.replace(/\s/g, "").length;
+  const NEED = "至少写 5 个字";
+  function render() {
+    el.innerHTML = `${bot(`<p>现在用你自己的话说一说！</p><p><b>AI 是怎么造句的？</b>写一两句话。</p>`)}
+      <section class="panel">
+        <label for="answer" class="eyebrow">我的回答</label>
+        <textarea id="answer" placeholder="AI 造句的方法是……">${esc(S.answer)}</textarea>
+        ${shown ? "" : `<div><button class="btn" type="button" id="show" ${chars(S.answer) < 5 ? "disabled" : ""}>看看参考答案</button> <span class="eyebrow" id="need" style="margin-left:8px">${chars(S.answer) < 5 ? NEED : ""}</span></div>`}
+        ${shown ? `<div class="sample"><p class="eyebrow" style="margin-bottom:6px">参考答案</p><p>AI 读了很多人类写的句子。它看前面的词，数一数后面哪个词出现得最多，然后猜下一个词。它并不真的明白自己在说什么。</p></div>
+        <h3>你的回答里有没有写到……</h3>
+        <ul class="checks">
+          <li><label><input type="checkbox" id="c1"> AI 从人类写的话里学习？</label></li>
+          <li><label><input type="checkbox" id="c2"> AI 会猜下一个词？</label></li>
+          <li><label><input type="checkbox" id="c3"> AI 并不真的懂？</label></li>
+        </ul>
+        <p class="fb good">漏了一点也没关系，现在这三点你都知道啦！</p>` : ""}
+      </section>
+      ${navRow(shown ? "领取我的证书 →" : "")}`;
+    wireNav(el);
+    const ta = el.querySelector("#answer");
+    ta.oninput = () => {
+      S.answer = ta.value; save();
+      const b = el.querySelector("#show"), need = el.querySelector("#need");
+      if (b) { const ok = chars(ta.value) >= 5; b.disabled = !ok; need.textContent = ok ? "" : NEED; }
+    };
+    const b = el.querySelector("#show"); if (b) b.onclick = () => { shown = true; render(); };
+  }
+  render();
+}
+
+let dlPromise = null;
+function getDownloads() {
+  if (!dlPromise) {
+    // 在 claude.ai 里用平台的保存确认框；在普通网站上直接让浏览器下载。
+    const browserSaver = { save: ({ filename, data }) => new Promise(res => {
+      const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
+      const a = document.createElement("a"); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000); res({ status: "saved" });
+    }) };
+    try { dlPromise = window.claude && window.claude.use ? window.claude.use("downloads").catch(() => null) : Promise.resolve(browserSaver); }
+    catch (e) { dlPromise = Promise.resolve(null); }
+    dlPromise.then(d => { if (!d) dlPromise = null; });
+  }
+  return dlPromise;
+}
+
+function certificate(el) {
+  const today = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+  el.innerHTML = `${bot(`<p>今天你当了一回 AI！现在你知道 AI 是怎么说话的了。</p>`, true)}
+    <section class="cert">
+      <p class="eyebrow">证书</p>
+      <h2>我知道 AI 是怎么说话的</h2>
+      <div class="no-shot" style="width:min(100%,360px)"><label class="eyebrow" for="kidName">你的名字</label><input type="text" id="kidName" placeholder="写下你的名字" value="${esc(S.name)}"></div>
+      <div class="name" id="nameOut">${esc(S.name)}</div>
+      <div class="cards">${FACTS.map((f, i) => `<div class="mini"><span>AI 知识卡 ${i + 1}</span>${f}</div>`).join("")}</div>
+      <div class="sents">
+        <p class="eyebrow" style="margin:0">你当 AI 时造的句子</p>
+        <div><b>${SENT.play}。</b><span class="k good">第1关 · 通顺的句子</span></div>
+        <div><b>${SENT.bugs}。</b><span class="k data">第2关 · 新数据，新句子</span></div>
+        <div><b>${SENT.nose}。</b><span class="k silly">第3关 · 语法对，意思好笑</span></div>
+        <div><b>${SENT.spring}。</b><span class="k broken">第4关 · 语法错了</span></div>
+      </div>
+      ${S.answer.trim() ? `<div class="sents"><p class="eyebrow" style="margin:0">我自己的话</p><div>${esc(S.answer)}</div></div>` : ""}
+      <p class="eyebrow">${NAME} · ${today}</p>
+    </section>
+    <section class="panel" style="align-items:flex-start">
+      <button class="btn" type="button" id="saveCert" hidden>📷 保存我的证书</button>
+      <p class="hint" id="saveMsg" style="margin:0">想留住证书？请大人帮你截个图。</p>
+    </section>
+    <section class="panel grownups">
+      <h3>给家长</h3>
+      <p style="margin:0">孩子刚才扮演了一个“二元语言模型”（Bigram）：它只看前一个词，数一数哪个词最常出现在后面，然后选那个词。真正的聊天机器人用的是同样的思路，都在预测下一个词，只是它们能看到更多的词，也读过多得多的文字。</p>
+      <p style="margin:0"><b>可以和孩子一起聊聊：</b></p>
+      <ul>
+        <li>AI 会说错话吗？我们怎么知道它说错了？</li>
+        <li>AI 从人类写的话里学习，那人们应该注意些什么？</li>
+      </ul>
+    </section>
+    <div class="nav"><button class="back" type="button" id="back">← 返回</button><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn alt" type="button" id="again">从头再玩一次</button><button class="btn" type="button" id="next">完成 ✓</button></span></div>`;
+  wireNav(el);
+  const inp = el.querySelector("#kidName");
+  inp.oninput = () => { S.name = inp.value; save(); el.querySelector("#nameOut").textContent = inp.value; };
+  const saveBtn = el.querySelector("#saveCert"), saveMsg = el.querySelector("#saveMsg");
+  getDownloads().then(dl => {
+    if (!dl || !window.html2canvas || !el.contains(saveBtn)) return;
+    saveBtn.hidden = false;
+    saveMsg.textContent = "把证书保存成一张图片。";
+    saveBtn.onclick = async () => {
+      saveBtn.disabled = true; saveMsg.className = "hint"; saveMsg.textContent = "正在生成图片……";
+      try {
+        const cert = el.querySelector(".cert");
+        const canvas = await html2canvas(cert, { scale: 2, backgroundColor: getComputedStyle(cert).backgroundColor,
+          ignoreElements: nd => nd.classList && nd.classList.contains("no-shot") });
+        const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+        // 文件名只用英文字母和数字：有些浏览器遇到中文文件名会存成 "download"。
+        const who = (S.name || "").trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        await dl.save({ filename: `Be-the-AI-certificate${who ? "-" + who : ""}.png`, data: blob });
+        saveMsg.className = "hint good"; saveMsg.textContent = "保存好啦！🎉";
+      } catch (e) {
+        saveMsg.className = "hint try";
+        saveMsg.textContent = e && e.code === "declined" ? "没有保存。随时可以再点一次按钮。"
+          : e && e.code === "rate_limited" ? "请稍等一下，再试一次。"
+          : "这里保存不了。请大人帮你截个图吧。";
+      }
+      saveBtn.disabled = false;
+    };
+  });
+  el.querySelector("#again").onclick = () => { S = Object.assign(S, { view: "intro", r: 0, s: 0, done: [], bugs: 0, answer: "", name: "", upgrade: "" }); save(); show(); };
+}
+
+/* ---------- 关卡 ---------- */
+const ROUNDS = [
+  { id: "practice", badge: "★", name: "练习", sub: "学会规则", screens: [
+    el => {
+      el.innerHTML = `${bot(`<p>这是规则。AI 每次都按这些规则来！</p>`)}
+        <ol class="rules">
+          <li><span class="k">1</span><span>先读<b>人类说过的话</b>。</span></li>
+          <li><span class="k">2</span><span>从<b>“我”</b>开始。</span></li>
+          <li><span class="k">3</span><span>只看<mark>最后一个词</mark>。</span></li>
+          <li><span class="k">4</span><span>找出后面<mark>出现次数最多</mark>的词。</span></li>
+        </ol>
+        ${navRow("来练习吧 →")}`;
+      wireNav(el);
+    },
+    el => game(el, { lib: LIB.tutorial, title: "练习", revealAfter: 2,
+      bubble: `<p>我们先用 4 句话练习。从“我”开始，点一下红色的 <b>？</b> 格子。</p>` })
+  ]},
+  { id: "r1", badge: "1", name: "第1关", sub: "造一个句子", fact: 0, screens: [
+    el => game(el, { lib: LIB.play, title: "第1关", revealAfter: 2,
+      bubble: `<p><b>第1关！</b>这里有人类说过的 30 句话。一个词一个词地，帮 AI 造一个句子。</p>` }),
+    el => question(el, { num: 1, prompt: "你是怎么选每一个词的？", options: [
+      { t: "我选自己喜欢的词。", fb: "嗯……你选“和”，是因为喜欢它，还是因为它出现了 3 次？再试试！" },
+      { t: "我选出现次数最多的词。", ok: true, fb: "对！AI 不会喜欢或讨厌哪个词，它只会数数。" }] }),
+    el => question(el, { num: 2, prompt: "这句话在 30 句话里面吗？", quote: SENT.play + "。", options: [
+      { t: "在，能找到。", fb: "再找找看！能在同一句话里找到所有这些词吗？再试试！" },
+      { t: "不在，找不到。", ok: true, fb: "对！AI 从没见过这句话。它把一小块一小块拼在一起，造出了一句<b>新</b>的话。看：" }],
+      after: fb => {
+        const seq = SEQ.play;
+        const rows = seq.slice(1).map((w, i) => {
+          const a = seq[i], nums = [];
+          LIB.play.forEach((t, si) => { for (let k = 0; k + 1 < t.length; k++) if (t[k] === a && t[k + 1] === w) { nums.push(si + 1); break; } });
+          return `<div class="piece" style="animation-delay:${i * 0.25}s"><span class="pair">${a}｜${w}</span><span class="src">来自第 ${nums.join("、")} 句</span></div>`;
+        }).join("");
+        fb.insertAdjacentHTML("beforeend", `<div class="pieces" style="margin-top:12px">${rows}</div>`);
+      } }),
+    el => factCard(el, 0, "第1关完成得真棒！")
+  ]},
+  { id: "r2", badge: "2", name: "第2关", sub: "改变 AI 的数据", fact: 1, screens: [
+    el => predict(el, { bubble: `<p><b>第2关！</b>我们还用第1关的 <b>30 句话</b>。AI 说的是“${SENT.play}。”</p><p>如果有人往数据里加了很多“我喜欢吃虫子”，AI 会说什么？</p>`,
+      options: ["“我喜欢和朋友一起玩”", "“我喜欢吃虫子”", "🤔 我不确定"], go: "试试看 →", onPick: () => { S.bugs = 0; save(); } }),
+    el => pollute(el),
+    el => game(el, { lib: () => bugRows(S.bugs).concat(LIB.play), newCount: () => S.bugs, title: "第2关 · 再当一次 AI", revealAfter: 1,
+      bubble: `<p>这是 AI 现在的数据，你加的新句子在<b>最上面</b>。用同样的规则，再当一次 AI！</p>` }),
+    el => compare(el),
+    el => question(el, { num: 3, prompt: "AI 为什么换了一句话？", options: [
+      { t: "我们改变了 AI 读的内容。", ok: true, fb: "对！AI 从人类写的话里学习。数据变了，AI 就变了！" },
+      { t: "AI 改变了主意。", fb: "AI 没有自己的主意。是你改变了什么？再试试！" }] }),
+    el => question(el, { num: 4, prompt: "如果有人给 AI 很多错误的、不友好的句子，会怎样？", options: [
+      { t: "AI 也会说出错误的、不友好的话。", ok: true, fb: "对。AI 读到什么，就学着说什么。所以给 AI 学习的内容一定要小心。" },
+      { t: "AI 会知道这些句子是错的。", fb: "AI 知道“吃虫子”很奇怪吗？它只是在数数。再试试！" }] }),
+    el => factCard(el, 1, "你改变了 AI！")
+  ]},
+  { id: "r3", badge: "3", name: "第3关", sub: "一个好笑的句子", fact: 2, screens: [
+    el => predict(el, { bubble: `<p><b>第3关！</b>这里有 30 句新的话。AI 造出来的句子会合理吗？</p>`, options: ["👍 会", "👎 不会", "🤔 我不确定"] }),
+    el => game(el, { lib: LIB.nose, title: "第3关", revealAfter: 1,
+      bubble: `<p>新的句子！规则一样：看最后一个词，数一数。</p>` }),
+    el => question(el, { num: 5, prompt: "读一读 AI 的句子。人真的能这样做吗？", quote: SENT.nose + "。", options: [
+      { t: "能", fb: "你能用鼻子吃饭吗？摸摸你的鼻子想一想。再试试！" },
+      { t: "不能，好好笑！", ok: true, fb: "哈哈，真好笑！可是这句话的语法没问题，每个词都放对了位置。大象可以用鼻子吃饭，可“我”不是大象呀！" }] }),
+    el => question(el, { num: 6, prompt: "AI 知道这句话很好笑吗？", options: [
+      { t: "知道", fb: "想想 AI 做了什么。它只是在数词。再试试！" },
+      { t: "不知道", ok: true, fb: "对。AI 只会数词。它不知道“我”是人，也不知道只有大象才用鼻子吃饭。" }] }),
+    el => question(el, { num: 7, prompt: "AI 有感情或者自己的想法吗？", options: [
+      { t: "有", fb: "你当 AI 的时候，用到自己的感情了吗？还是只是在数数？再试试！" },
+      { t: "没有", ok: true, fb: "对。AI 不会思考，也没有感情。它只会数数和猜。" }] }),
+    el => factCard(el, 2, "你发现了一个大秘密！")
+  ]},
+  { id: "r4", badge: "4", name: "第4关", sub: "升级 AI", fact: 3, screens: [
+    el => game(el, { lib: LIB.spring, title: "第4关", revealAfter: 1,
+      bubble: `<p><b>第4关！</b>又是 30 句话。造好句子后，<b>听一听</b>。</p>` }),
+    el => question(el, { num: 8, prompt: "听一听 AI 的句子。这是一句通顺的话吗？", quote: SENT.spring + "。", options: [
+      { t: "是", fb: "慢慢地大声读一遍。听起来对吗？再试试！" },
+      { t: "不是，听起来怪怪的。", ok: true, fb: "对！听起来乱了，这次连语法都错了。" }] }),
+    el => question(el, { num: 9, prompt: "为什么会这样？", options: [
+      { t: "AI 只看最后一个词。", ok: true, fb: "对！AI 只看最后一个词，前面的词它全忘了。" },
+      { t: "AI 累了。", fb: "AI 不会累！想想规则。再试试！" },
+      { t: "AI 想逗大家笑。", fb: "AI 什么都不想要。想想规则。再试试！" }] }),
+    el => game(el, { lib: LIB.spring, title: "升级：看 2 个词", n: 2, start: ["我", "喜欢", "春天"], revealAfter: 1,
+      onDone: s => { S.upgrade = s; save(); },
+      bubble: `<p><b>升级啦！</b>现在 AI 可以看最后 <b>2</b> 个词了。我们从“我喜欢春天”开始。点一下 <b>？</b></p>` }),
+    el => question(el, { num: 10, prompt: "大声读一读这两句话。AI 看 2 个词的时候，句子变好了吗？",
+      show: () => {
+        const up = S.upgrade || "我喜欢春天的花";
+        return `<div class="compare">
+          <div class="after"><span class="eyebrow">AI 看 1 个词</span><span class="big">${SENT.spring}。</span>${listenBtn(SENT.spring)}</div>
+          <div class="before"><span class="eyebrow">AI 看 2 个词</span><span class="big">${esc(up)}。</span>${listenBtn(up)}</div>
+        </div>`;
+      },
+      options: [
+      { t: "变好了！", ok: true, fb: "对！真正的 AI 能看很多很多词，不只 2 个。所以它说话那么流畅。" },
+      { t: "没有", fb: "点 🔊 听一听这两句话。哪一句更通顺？再试试！" }] }),
+    el => factCard(el, 3, "你升级了 AI！")
+  ]},
+  { id: "finish", badge: "🏆", name: "结束", sub: "领取证书", screens: [
+    el => fillIn(el),
+    el => openQ(el),
+    el => certificate(el)
+  ]}
+];
+
+/* ---------- 地图 ---------- */
+function unlocked(i) { return S.teacher || i === 0 || S.done.includes(ROUNDS[i - 1].id); }
+function mapScreen(el) {
+  const nextIdx = ROUNDS.findIndex(r => !S.done.includes(r.id));
+  const got = ROUNDS.filter(r => r.fact !== undefined && S.done.includes(r.id)).length;
+  let line;
+  if (!S.done.length) line = `<p>这是游戏地图。先从<b>练习</b>开始！</p>`;
+  else if (nextIdx === -1) line = `<p>你全部完成啦！每一关都可以再玩一次。</p>`;
+  else line = `<p>真棒！下一关：<b>${ROUNDS[nextIdx].name}</b>。</p>`;
+  el.innerHTML = `${bot(line, S.done.length > 0)}
+    <section class="panel">
+      <div class="cardcount"><span class="eyebrow">AI 知识卡</span><span class="slots">${[0, 1, 2, 3].map(i => `<i class="${i < got ? "got" : ""}"></i>`).join("")}</span><span>${got} / 4</span></div>
+      <ol class="map">${ROUNDS.map((r, i) => {
+        const done = S.done.includes(r.id), open = unlocked(i), isNext = i === nextIdx && open;
+        const btn = !open ? `<button class="btn alt small" type="button" disabled>🔒 未解锁</button>`
+          : `<button class="btn ${done ? "alt" : ""} small" type="button" data-r="${i}">${done ? "再玩一次" : "开始 ▶"}</button>`;
+        return `<li class="lvl ${done ? "done" : ""} ${!open ? "locked" : ""} ${isNext ? "next" : ""}">
+          <span class="badge">${done ? "✓" : r.badge}</span>
+          <div class="info"><div class="row"><div><span class="eyebrow">${r.name}</span><br><b>${r.sub}</b></div>${btn}</div>
+          ${done && r.fact !== undefined ? `<span class="got">🃏 ${FACTS[r.fact]}</span>` : ""}</div></li>`;
+      }).join("")}</ol>
+    </section>`;
+  el.querySelectorAll("[data-r]").forEach(b => b.onclick = () => openRound(+b.dataset.r));
+}
+
+/* ---------- 外壳 ---------- */
+const screen = document.getElementById("screen");
+const crumb = document.getElementById("crumb");
+const mapBtn = document.getElementById("mapBtn");
+const homeBtn = document.getElementById("homeBtn");
+const brand = document.getElementById("brand");
+const tm = document.getElementById("teacherMode");
+const voiceSel = document.getElementById("voiceSel");
+brand.innerHTML = ROBOT() + NAME;
+const goHome = () => { S.view = "intro"; show(); };
+brand.onclick = goHome;
+homeBtn.onclick = goHome;
+tm.checked = !!S.teacher;
+voiceSel.hidden = !S.teacher || !canSpeak;
+tm.onchange = () => { S.teacher = tm.checked; voiceSel.hidden = !tm.checked || !canSpeak; save(); show(true); };
+voiceSel.onchange = () => { S.voice = voiceSel.value; save(); pickVoice(); speak("你好！今天，你来当AI。"); };
+mapBtn.onclick = () => { S.view = "map"; show(); };
+
+function openRound(i) { S.view = "play"; S.r = i; S.s = 0; show(); }
+function nextStep() {
+  const R = ROUNDS[S.r];
+  if (S.s + 1 < R.screens.length) S.s++;
+  else { if (!S.done.includes(R.id)) S.done.push(R.id); S.view = "map"; }
+  show();
+}
+function prevStep() { if (S.s > 0) S.s--; else S.view = "map"; show(); }
+
+function show(keepScroll) {
+  try { speechSynthesis.cancel(); } catch (e) {}
+  save();
+  mapBtn.hidden = S.view !== "play";
+  homeBtn.hidden = S.view === "intro";
+  crumb.hidden = S.view !== "play";
+  if (S.view === "intro") {
+    const started = S.done.length > 0 || S.r > 0 || S.s > 0;
+    const hi = "你好！今天，你来当AI。我会告诉你，AI是怎么造句的。";
+    screen.innerHTML = `<section class="panel hero">${ROBOT(HAPPY)}<p class="eyebrow">一个关于 AI 怎么说话的游戏</p><h1>${NAME}</h1><p>你好！今天，<b>你</b>来当 AI。我会告诉你，AI 是怎么造句的。</p>${listenBtn(hi)}<button class="btn" type="button" id="start">${started ? "继续 →" : "开始吧 →"}</button>${started ? `<div class="startover" id="startover"><button class="back" type="button" id="reset">重新开始</button></div>` : ""}</section>`;
+    screen.querySelector("#start").onclick = () => { S.view = "map"; show(); };
+    const reset = screen.querySelector("#reset");
+    if (reset) reset.onclick = () => {
+      const box = screen.querySelector("#startover");
+      box.innerHTML = `<p>这会清除你的进度。确定要重新开始吗？</p><div class="row2"><button class="btn alt small" type="button" id="resetNo">不，保留进度</button><button class="btn small" type="button" id="resetYes">是的，重新开始</button></div>`;
+      box.querySelector("#resetNo").onclick = () => show(true);
+      box.querySelector("#resetYes").onclick = () => { S = Object.assign(S, { view: "intro", r: 0, s: 0, done: [], bugs: 0, answer: "", name: "", upgrade: "" }); show(true); };
+    };
+  } else if (S.view === "map") {
+    mapScreen(screen);
+  } else {
+    const R = ROUNDS[S.r];
+    S.s = Math.min(S.s, R.screens.length - 1);
+    crumb.innerHTML = `<b>${R.name}</b><span>${R.sub}</span><span class="dots">${R.screens.map((_, i) => `<i class="${i < S.s ? "on" : i === S.s ? "now" : ""}"></i>`).join("")}</span><span>第 ${S.s + 1} 步，共 ${R.screens.length} 步</span>`;
+    R.screens[S.s](screen);
+  }
+  if (!keepScroll) window.scrollTo({ top: 0 });
+}
+show(true);
+</script>
+
+</body>
+</html>
