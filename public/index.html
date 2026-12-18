@@ -356,16 +356,29 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 /* ---------- voice ---------- */
 const canSpeak = "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
 let VOICE = null;
-// Edge 的微软自然女声优先，然后是苹果 / Safari 的普通话女声，再是其他常见普通话声音。
-const PREFERRED = [/Xiaoxiao.*(Natural|Online)/i, /Xiaoyi.*(Natural|Online)/i, /Xiaohan.*(Natural|Online)/i, /Xiaomo.*(Natural|Online)/i,
-  /Tingting|Ting-Ting|婷婷/i, /Lili|莉莉/i, /Google.*(普通话|Mandarin|中国)/i, /Xiaoxiao/i, /Huihui/i, /Yaoyao/i];
+// 给设备里的每个中文声音打分，选分数最高的：
+// 微软“自然”声音（Edge）最好，其次是谷歌普通话和苹果的高品质声音；
+// 苹果系统里的特效声音（爷爷、奶奶、Eddy 等）一律不用。
+const NOVELTY = /Grandpa|Grandma|Eddy|Flo|Reed|Rocko|Sandy|Shelley|Albert|Fred|Junior|Kathy|Ralph|Zarvox|Trinoids|Whisper|Wobble|Bells|Boing|Bubbles|Cellos|Jester|Organ|Superstar|Bad News|Good News|爷爷|奶奶|祖父|祖母/i;
+const FEMALE = /Xiaoxiao|Xiaoyi|Xiaohan|Xiaomo|Xiaoxuan|Xiaorui|Xiaoqiu|Xiaoshuang|Xiaoyan|Huihui|Yaoyao|Tingting|Ting-Ting|婷婷|Lili|莉莉|Yu-shu|语舒|Meijia|美嘉|Sinji|善怡|HsiaoChen|HsiaoYu|HiuGaai|HiuMaan|female|女/i;
+function voiceScore(v) {
+  const n = v.name, l = v.lang || "";
+  if (NOVELTY.test(n)) return -1000;
+  let s = 0;
+  if (/Natural|Neural|Online/i.test(n)) s += 100;
+  if (/Google/i.test(n)) s += 70;
+  if (/Premium|Enhanced|高品质|增强/i.test(n)) s += 60;
+  if (/Xiaoxiao/i.test(n)) s += 25;
+  if (FEMALE.test(n)) s += 30;
+  if (/CN|Hans/i.test(l)) s += 20; else if (/TW|Hant/i.test(l)) s += 5;
+  return s;
+}
 function voices() { try { return speechSynthesis.getVoices().filter(v => /^(zh|cmn)/i.test(v.lang)); } catch (e) { return []; } }
 function pickVoice() {
   const vs = voices(); if (!vs.length) return;
   VOICE = null;
   if (S.voice) VOICE = vs.find(v => v.name === S.voice) || null;
-  if (!VOICE) for (const re of PREFERRED) { const v = vs.find(x => re.test(x.name) && /CN|Hans/i.test(x.lang)) || vs.find(x => re.test(x.name)); if (v) { VOICE = v; break; } }
-  if (!VOICE) VOICE = vs.find(v => /CN|Hans/i.test(v.lang)) || vs[0];
+  if (!VOICE) VOICE = vs.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0];
   fillVoiceSel();
 }
 function fillVoiceSel() {
@@ -377,8 +390,9 @@ function speak(t) {
   try {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(t);
+    if (!VOICE) pickVoice();
     if (VOICE) { u.voice = VOICE; u.lang = VOICE.lang; } else u.lang = "zh-CN";
-    u.rate = 0.9; u.pitch = 1.05;
+    u.rate = 0.95; u.pitch = 1;   // 不改音调：改了以后声音会发怪
     speechSynthesis.speak(u);
   } catch (e) {}
 }
